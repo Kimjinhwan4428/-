@@ -1,1 +1,521 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>블루 아카이브 픽업 뽑기 분석</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            max-width: 500px;
+            margin: 0 auto;
+            padding: 20px 15px;
+            background-color: #f4f6f8;
+            color: #333;
+        }
+        .container {
+            position: relative;
+            background-color: #ffffff;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+        .help-icon {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 1.5px solid #666;
+            color: #666;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.85rem;
+            font-weight: bold;
+            cursor: pointer;
+            user-select: none;
+            transition: all 0.2s ease;
+        }
+        .help-icon:hover {
+            color: #2563eb;
+            border-color: #2563eb;
+            background-color: #eff6ff;
+        }
+        h2 {
+            margin-top: 0;
+            margin-bottom: 4px;
+            text-align: center;
+            font-size: 1.3rem;
+            color: #111;
+        }
+        .subtitle {
+            text-align: center;
+            font-size: 0.9rem;
+            color: #666;
+            margin-bottom: 20px;
+        }
+        .input-group { margin-bottom: 15px; }
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 600;
+            font-size: 0.88rem;
+        }
+        input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 1rem;
+        }
+        .help-text {
+            display: block;
+            margin-top: 4px;
+            font-size: 0.78rem;
+            color: #666;
+        }
+        button {
+            width: 100%;
+            padding: 14px;
+            background-color: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        button:hover { background-color: #1d4ed8; }
+        button:disabled { background-color: #94a3b8; cursor: not-allowed; }
+        
+        .extreme-banner {
+            display: none;
+            margin-top: 15px;
+            padding: 12px;
+            border-radius: 8px;
+            font-weight: bold;
+            text-align: center;
+            font-size: 0.95rem;
+            line-height: 1.4;
+        }
+        .extreme-unlucky { background-color: #fee2e2; color: #991b1b; border: 1px solid #f87171; }
+        .extreme-lucky { background-color: #dcfce7; color: #166534; border: 1px solid #4ade80; }
+
+        .factor-messages {
+            margin-top: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .factor-msg {
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            line-height: 1.4;
+        }
+        .msg-unlucky { background-color: #fff1f2; color: #be123c; border-left: 4px solid #f43f5e; }
+        .msg-lucky { background-color: #f0fdf4; color: #15803d; border-left: 4px solid #22c55e; }
+
+        #result {
+            margin-top: 15px;
+            padding: 15px;
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 0.88rem;
+            line-height: 1.6;
+            white-space: pre-line;
+        }
+
+        .footer {
+            margin-top: 15px;
+            text-align: right;
+            font-size: 0.75rem;
+            color: #94a3b8;
+            font-weight: 500;
+        }
+
+        /* 도움말 모달 스타일 */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.4);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            max-width: 320px;
+            width: 90%;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+            font-size: 0.88rem;
+            line-height: 1.5;
+        }
+        .modal-title {
+            font-weight: bold;
+            font-size: 1rem;
+            margin-bottom: 8px;
+            color: #1e293b;
+        }
+        .modal-close {
+            margin-top: 15px;
+            padding: 8px 16px;
+            background-color: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            float: right;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="help-icon" onclick="openModal()">?</div>
+        <h2>블루 아카이브 픽업 뽑기 분석</h2>
+        <div class="subtitle">나는 얼마나 똥손인가</div>
+
+        <div class="input-group">
+            <label for="inputT">1. 픽업 캐릭터를 얻기 위해 시도한 횟수</label>
+            <input type="number" id="inputT" value="200" min="1">
+        </div>
+
+        <div class="input-group">
+            <label for="inputNumP">2. 픽업 뽑기동안 모은 모든 핑크색 봉투 개수</label>
+            <input type="number" id="inputNumP" value="6" min="1">
+        </div>
+
+        <div class="input-group">
+            <label for="inputD">3. 픽업 뽑기동안 뽑았던 것을 또 뽑은 개수</label>
+            <input type="number" id="inputD" value="1" min="0">
+        </div>
+
+        <div class="input-group">
+            <label for="inputSim">시뮬레이션 횟수</label>
+            <input type="number" id="inputSim" value="100000" min="100" max="100000">
+            <span class="help-text">1000회 이상 10만회 이하를 권장합니다.</span>
+        </div>
+
+        <button id="btnSubmit" onclick="runAnalysis()">똥손 지수 측정하기</button>
+
+        <div id="extremeBanner" class="extreme-banner"></div>
+        <div id="factorMessages" class="factor-messages"></div>
+        <div id="result">결과가 여기에 표시됩니다.</div>
+
+        <div class="footer">made by KJW</div>
+    </div>
+
+    <!-- 도움말 모달 -->
+    <div id="helpModal" class="modal-overlay" onclick="closeModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="modal-title">📌 점수 산정 방식</div>
+            <div>점수 반영 우선순위 :<br><strong>시도 횟수 > 3성 획득량 > 3성 중복 > 핑크 봉투 픽업 실패</strong></div>
+            <button class="modal-close" onclick="closeModal()">확인</button>
+            <div style="clear: both;"></div>
+        </div>
+    </div>
+
+    <script>
+        const P_PICKUP = 0.007;
+        const P_PINK = 0.0325;
+        const P_PINK_NON_PICKUP = P_PINK - P_PICKUP;
+        const P_WANTED = 0.215;
+        const N_POOL = 113;
+
+        const WEIGHT_T = 40;
+        const WEIGHT_P = 30;
+        const WEIGHT_D = 15;
+        const WEIGHT_W = 10;
+        const OFFSET = 10;
+
+        const duplicate_probability_cache = {};
+        const pink_probability_cache = {};
+
+        function openModal() {
+            document.getElementById("helpModal").style.display = "flex";
+        }
+
+        function closeModal(e) {
+            document.getElementById("helpModal").style.display = "none";
+        }
+
+        function validateUserData(T, num_p, D) {
+            if (T < 1) throw new Error("시도 횟수는 1 이상이어야 합니다.");
+            if (num_p < 1) throw new Error("핑크색 봉투 개수는 1 이상이어야 합니다.");
+            if (num_p > T) throw new Error("핑크색 봉투 개수가 시도 횟수보다 클 수 없습니다.");
+
+            const normal_p = num_p - 1;
+            const max_D = Math.max(0, normal_p - 1);
+
+            if (D < 0) throw new Error("중복 개수는 0 이상이어야 합니다.");
+            if (D > max_D) {
+                throw new Error(`입력 오류: 핑크색 봉투=${num_p}개에서는 또 뽑은 개수(D)=${D}가 존재할 수 없습니다.\n가능한 중복 범위: 0~${max_D}`);
+            }
+        }
+
+        function stirling2_pure(n, k) {
+            if (n === 0 && k === 0) return 1n;
+            if (n === 0 || k === 0) return 0n;
+
+            let dp = new Array(k + 1).fill(0n);
+            dp[0] = 1n;
+
+            for (let i = 1; i <= n; i++) {
+                for (let j = Math.min(i, k); j > 0; j--) {
+                    dp[j] = BigInt(j) * dp[j] + dp[j - 1];
+                }
+                dp[0] = 0n;
+            }
+            return dp[k];
+        }
+
+        function calculate_U_T(T) {
+            let p_as_unlucky = Math.pow(1.0 - P_PICKUP, T - 1);
+            return Math.max(0.0, Math.min(1.0, 1.0 - p_as_unlucky));
+        }
+
+        function calculate_U_P(T, K) {
+            const cache_key = `${T}_${K}`;
+            if (cache_key in pink_probability_cache) return pink_probability_cache[cache_key];
+
+            if (K <= 0) return 0.0;
+            if (K > T) return 1.0;
+
+            let n = T;
+            let p = P_PINK;
+            let term = Math.pow(1.0 - p, n);
+            let probability = term;
+
+            for (let x = 0; x < K; x++) {
+                if (x >= n) break;
+                term *= ((n - x) / (x + 1)) * (p / (1.0 - p));
+                probability += term;
+            }
+
+            let result = Math.max(0.0, Math.min(1.0, 1.0 - probability));
+            pink_probability_cache[cache_key] = result;
+            return result;
+        }
+
+        function mathPerm(n, r) {
+            let perm = 1n;
+            for (let i = 0; i < r; i++) {
+                perm *= BigInt(n - i);
+            }
+            return perm;
+        }
+
+        function calculate_U_D(K, D, N = N_POOL) {
+            const cache_key = `${K}_${D}_${N}`;
+            if (cache_key in duplicate_probability_cache) return duplicate_probability_cache[cache_key];
+
+            if (D <= 0 || K <= 1) return 0.0;
+
+            let max_distinct = K - D;
+            if (max_distinct <= 0) return 1.0;
+
+            max_distinct = Math.min(max_distinct, N);
+            let prob_distinct_le = 0.0;
+
+            for (let c = 1; c <= max_distinct; c++) {
+                let permVal = mathPerm(N, c);
+                let stirlingVal = stirling2_pure(K, c);
+                let denominator = Math.pow(N, K);
+                
+                let p_c = Number(permVal * stirlingVal) / denominator;
+                prob_distinct_le += p_c;
+            }
+
+            let result = Math.max(0.0, Math.min(1.0, 1.0 - prob_distinct_le));
+            duplicate_probability_cache[cache_key] = result;
+            return result;
+        }
+
+        function calculate_U_W(K) {
+            let p_all_fail = Math.pow(1.0 - P_WANTED, K);
+            return Math.max(0.0, Math.min(1.0, 1.0 - p_all_fail));
+        }
+
+        function calculate_score(T, num_p, D) {
+            let U_T = calculate_U_T(T);
+            let U_P = calculate_U_P(T, num_p);
+            let normal_p = num_p - 1;
+            let U_D = calculate_U_D(normal_p, D);
+            let U_W = calculate_U_W(normal_p);
+
+            let U_D_adjusted = Math.pow(U_D, 1 + 63 / num_p);
+
+            let score_add = (WEIGHT_T * U_T + WEIGHT_P * U_P + WEIGHT_D * U_D + WEIGHT_W * U_W) * 100 / 95;
+
+            let score_mul = (
+                (WEIGHT_T * U_T + OFFSET) *
+                (WEIGHT_P * U_P + OFFSET) *
+                (WEIGHT_D * U_D_adjusted + OFFSET) *
+                (WEIGHT_W * U_W + OFFSET)
+            ) / 10000;
+
+            return { score_add, score_mul, U_T, U_P, U_D, U_W, U_D_adjusted };
+        }
+
+        function randomGeometric(p) {
+            return Math.floor(Math.log(1 - Math.random()) / Math.log(1 - p)) + 1;
+        }
+
+        function randomBinomial(n, p) {
+            let count = 0;
+            for (let i = 0; i < n; i++) {
+                if (Math.random() < p) count++;
+            }
+            return count;
+        }
+
+        function formatPercentileText(unlucky_pct) {
+            if (unlucky_pct > 80) {
+                const lucky_pct = 100 - unlucky_pct;
+                return `금손 상위 ${lucky_pct.toFixed(2 < 10 ? 1 : 2)}%`;
+            } else {
+                return `똥손 상위 ${unlucky_pct.toFixed(1)}%`;
+            }
+        }
+
+        function formatPercentileFromU(u_val) {
+            const unlucky_pct = (1 - u_val) * 100;
+            return formatPercentileText(unlucky_pct);
+        }
+
+        async function runAnalysis() {
+            const resultDiv = document.getElementById("result");
+            const extremeBanner = document.getElementById("extremeBanner");
+            const factorMessages = document.getElementById("factorMessages");
+            const btn = document.getElementById("btnSubmit");
+            
+            extremeBanner.style.display = "none";
+            extremeBanner.className = "extreme-banner";
+            factorMessages.innerHTML = "";
+
+            try {
+                const USER_T = parseInt(document.getElementById("inputT").value);
+                const USER_NUM_P = parseInt(document.getElementById("inputNumP").value);
+                const USER_D = parseInt(document.getElementById("inputD").value);
+                const num_simulations = parseInt(document.getElementById("inputSim").value);
+
+                validateUserData(USER_T, USER_NUM_P, USER_D);
+
+                btn.disabled = true;
+                resultDiv.innerText = "⏳ 몬테카를로 시뮬레이션 계산 중...";
+
+                await new Promise(resolve => setTimeout(resolve, 50));
+
+                const userScore = calculate_score(USER_T, USER_NUM_P, USER_D);
+
+                let unlucky_count_add = 0;
+                let unlucky_count_mul = 0;
+
+                for (let i = 0; i < num_simulations; i++) {
+                    let T = randomGeometric(P_PICKUP);
+                    let num_p = 1 + randomBinomial(T - 1, P_PINK_NON_PICKUP);
+                    let normal_p = num_p - 1;
+                    let D = 0;
+
+                    if (normal_p > 1) {
+                        let drawn_items = new Set();
+                        for (let j = 0; j < normal_p; j++) {
+                            drawn_items.add(Math.floor(Math.random() * N_POOL));
+                        }
+                        D = normal_p - drawn_items.size;
+                    }
+
+                    let simScore = calculate_score(T, num_p, D);
+
+                    if (simScore.score_add > userScore.score_add) unlucky_count_add++;
+                    if (simScore.score_mul > userScore.score_mul) unlucky_count_mul++;
+                }
+
+                let top_add_pct = (unlucky_count_add / num_simulations) * 100;
+                let top_mul_pct = (unlucky_count_mul / num_simulations) * 100;
+
+                let final_grade = 100 * Math.pow((userScore.score_mul - 100) / 99, 4);
+                if (isNaN(final_grade)) final_grade = 0;
+
+                if (top_mul_pct <= 1.0) {
+                    extremeBanner.innerText = `🚨 [경고] 극악의 똥손 (상위 1%)\n"통계적으로 손꼽히는 저주받은 운의 소유자입니다."`;
+                    extremeBanner.classList.add("extreme-unlucky");
+                    extremeBanner.style.display = "block";
+                } else if (top_mul_pct >= 99.0) {
+                    extremeBanner.innerText = `🎉 [축하] 기적의 금손 (상위 1%)\n"복권 사러 가세요! 엄청난 행운의 소유자입니다."`;
+                    extremeBanner.classList.add("extreme-lucky");
+                    extremeBanner.style.display = "block";
+                }
+
+                const pct_T = formatPercentileFromU(userScore.U_T);
+                const pct_P = formatPercentileFromU(userScore.U_P);
+                const pct_D = formatPercentileFromU(userScore.U_D);
+                const pct_W = formatPercentileFromU(userScore.U_W);
+
+                const text_add = formatPercentileText(top_add_pct);
+                const text_mul = formatPercentileText(top_mul_pct);
+
+                const factorList = [
+                    { name: "시도 횟수", val: userScore.U_T, low: "🎯 픽업 캐릭터를 엄청나게 적은 연차로 비켜서 바로 뽑으셨네요!", high: "💔 픽업 캐릭터가 진짜 안 나와서 청휘석 부자셨네요." },
+                    { name: "핑크 봉투 획득", val: userScore.U_P, low: "✨ 핑크색 봉투(3성)가 쏟아졌습니다! 아로나의 축복이 있었네요.", high: "🌧️ 핑크색 봉투 구경하기가 하늘의 별 따기 수준이었습니다." },
+                    { name: "중복 발생", val: userScore.U_D, low: "🎁 중복 없이 전부 새로운 학생들로만 알차게 획득하셨습니다!", high: "🔄 나왔던 3성 학생이 또 나오고 또 나오는 중복의 굴레에 갇히셨습니다." },
+                    { name: "핑크 봉투 픽업 실패", val: userScore.U_W, low: "🍀 핑크 봉투에서 픽업 학생이 빨리 나왔습니다.", high: "😭 핑크 봉투에서 원치 않는 꽝들만 뽑았습니다." }
+                ];
+
+                factorList.forEach(item => {
+                    if (item.val >= 0.95) {
+                        const div = document.createElement("div");
+                        div.className = "factor-msg msg-unlucky";
+                        div.innerText = `[${item.name} ${formatPercentileFromU(item.val)}]\n${item.high}`;
+                        factorMessages.appendChild(div);
+                    } else if (item.val <= 0.05) {
+                        const div = document.createElement("div");
+                        div.className = "factor-msg msg-lucky";
+                        div.innerText = `[${item.name} ${formatPercentileFromU(item.val)}]\n${item.low}`;
+                        factorMessages.appendChild(div);
+                    }
+                });
+
+                resultDiv.innerText = 
+                    `[항목별 똥손 척도]\n` +
+                    `---------------------------------\n` +
+                    `• 시도 횟수            : ${pct_T}\n` +
+                    `• 핑크 봉투 획득       : ${pct_P}\n` +
+                    `• 중복 발생            : ${pct_D}\n` +
+                    `• 핑크 봉투 픽업 실패 : ${pct_W}\n` +
+                    `---------------------------------\n` +
+                    `• 합산 똥손 점수 : ${userScore.score_add.toFixed(2)}점\n` +
+                    `• 곱산 똥손 점수 : ${userScore.score_mul.toFixed(2)}점\n` +
+                    `=================================\n` +
+                    `🔥 최종 픽업 점수 : ${Math.round(final_grade)}점\n` +
+                    `=================================\n` +
+                    `🎲 몬테카를로 시뮬레이션 (${num_simulations.toLocaleString()}회 기준)\n` +
+                    `---------------------------------\n` +
+                    `[합산 기준] 나보다 똥손인 비율 : ${text_add}\n` +
+                    `[곱산 기준] 나보다 똥손인 비율 : ${text_mul}\n` +
+                    `---------------------------------\n` +
+                    `💡 "전 세계 선생 중 당신의 순위는 ${text_mul} 입니다."`;
+
+            } catch (err) {
+                resultDiv.innerText = "❌ 오류: " + err.message;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
 
